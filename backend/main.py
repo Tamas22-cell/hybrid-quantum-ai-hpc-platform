@@ -145,7 +145,8 @@ def history(user: UserIdentity = Depends(current_user)):
 
 
 @app.get("/system-status")
-def system_status(user: UserIdentity = Depends(current_user)):
+@app.get("/public-system-status")
+def system_status():
     import os
 
     import psycopg
