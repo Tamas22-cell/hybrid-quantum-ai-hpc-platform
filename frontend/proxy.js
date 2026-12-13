@@ -1,15 +1,9 @@
 import { NextResponse } from "next/server";
 
-const publicPages = new Set(["/login", "/register"]);
-
+// The dashboard is public; authenticated API routes retain their own authorization.
+// Keep legacy login/register URLs available for owners, but never force visitors there.
 export function proxy(request) {
-  const { pathname } = request.nextUrl;
-  if (pathname.startsWith("/api/") || publicPages.has(pathname)) return NextResponse.next();
-  if (request.cookies.has("hpc_session")) return NextResponse.next();
-
-  const loginUrl = new URL("/login", request.url);
-  loginUrl.searchParams.set("next", pathname);
-  return NextResponse.redirect(loginUrl);
+  return NextResponse.next();
 }
 
 export const config = {
