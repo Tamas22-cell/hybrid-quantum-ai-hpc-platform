@@ -144,6 +144,41 @@ def history(user: UserIdentity = Depends(current_user)):
         raise HTTPException(503, "History unavailable") from None
 
 
+@app.get("/public-benchmarks")
+def public_benchmarks():
+    """Publish only numeric performance measurements, never private user/job data."""
+    import math
+    import psycopg
+
+    allowed = ("median_seconds", "gflops", "fidelity", "size", "qubits")
+    items = []
+    try:
+        with psycopg.connect(os.environ["DATABASE_URL"], connect_timeout=5) as conn:
+            rows = conn.execute(
+                "SELECT payload FROM results ORDER BY created_at DESC NULLS LAST, id DESC LIMIT 100"
+            ).fetchall()
+        for (payload,) in rows:
+            if not isinstance(payload, dict):
+                continue
+            result = payload.get("result")
+            if not isinstance(result, dict):
+                continue
+            backend = result.get("backend")
+            if backend not in ("cpu_numpy", "qiskit", "torch", "cupy"):
+                continue
+            cleaned = {"backend": backend}
+            for key in allowed:
+                value = result.get(key)
+                if type(value) in (int, float) and math.isfinite(value) and value >= 0:
+                    cleaned[key] = value
+            if "median_seconds" not in cleaned:
+                continue
+            items.append({"id": "public-" + str(len(items)), "payload": {"result": cleaned, "selected": "quantum_simulator" if backend == "qiskit" else "cpu"}})
+        return {"items": items}
+    except (psycopg.Error, KeyError):
+        raise HTTPException(503, "Public benchmarks unavailable") from None
+
+
 @app.get("/system-status")
 def system_status(user: UserIdentity = Depends(current_user)):
     return service_checks()
